@@ -34,7 +34,7 @@ const keys = new Set();
 const pointers = new Map();
 const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
 const state = {
-  running: false, frame: 0, level: "1", score: 0, target: null, numbers: [],
+  running: false, frame: 0, level: "1", score: 0, target: null, numbers: [], showingResult: false,
   x: WIDTH / 2, direction: 0, steerTime: 0, cooldown: 0, aliens: [], lasers: [], effects: [], elapsed: 0,
   nextRow: 0, rowTravel: 0, firstTimeRow: 0, lastBlastRow: -10, lastFrame: 0, endsAt: 0
 };
@@ -151,6 +151,7 @@ function startBoard() {
   if (target === previous) target = target === max ? min : target + 1;
   state.target = target;
   state.numbers = [];
+  state.showingResult = false;
   state.elapsed = 0;
   state.nextRow = 0;
   state.rowTravel = 0;
@@ -164,6 +165,11 @@ function startBoard() {
 
 function feedback(text) {
   document.querySelector("#feedback").textContent = text;
+}
+
+// A plain alien or power-up must not erase a just-scored answer.
+function bonusFeedback(text) {
+  if (!state.showingResult) feedback(text);
 }
 
 function updateScore() {
@@ -188,45 +194,55 @@ function blast(alien, now) {
     Math.abs(other.row - alien.row) <= 1 && Math.abs(other.column - alien.column) <= 1
   );
   for (const other of neighbors) removeAlien(other);
-  feedback("Blast! Nearby aliens cleared.");
+  bonusFeedback("Blast! Nearby aliens cleared.");
 }
 
 // Power-ups never interrupt an unfinished sum.
 function collect(alien, now) {
   removeAlien(alien);
   if (alien.kind === "blank") {
-    feedback("Path cleared!");
+    bonusFeedback("Path cleared!");
     return;
   }
   if (alien.kind === "time") {
     state.endsAt += alien.seconds * 1000;
-    feedback("+" + alien.seconds + " seconds!");
+    bonusFeedback("+" + alien.seconds + " seconds!");
     return;
   }
   if (alien.kind === "blast") {
     blast(alien, now);
     return;
   }
-  // Keep collecting while the sum is below the target and slots remain.
-  // Resolve immediately on an exact hit, an overshoot, or the fourth number.
+  // Score the instant the sum matches, even before all four slots are used.
+  // The next numbered hit starts a fresh sum after a match or a failed attempt.
+  state.showingResult = false;
   state.numbers.push(alien.value);
   const count = state.numbers.length;
   const total = state.numbers.reduce((sum, value) => sum + value, 0);
-  document.querySelector("#sum").textContent = state.numbers.join(" + ") + " = " + total;
+  const equation = state.numbers.join(" + ") + " = " + total;
+  document.querySelector("#sum").textContent = equation;
+
+  if (total === state.target) {
+    state.score += CORRECT_POINTS;
+    state.numbers = [];
+    state.showingResult = true;
+    updateScore();
+    feedback("Correct! +" + CORRECT_POINTS + " points");
+    return;
+  }
   if (total < state.target && count < MAX_NUMBERS) {
     feedback("Keep adding (" + count + "/" + MAX_NUMBERS + ")");
     return;
   }
 
-  const correct = total === state.target;
   const previousScore = state.score;
-  state.score = Math.max(0, state.score + (correct ? CORRECT_POINTS : -WRONG_POINTS));
+  state.score = Math.max(0, state.score - WRONG_POINTS);
+  state.numbers = [];
+  state.showingResult = true;
   const lost = previousScore - state.score;
   const reason = total > state.target ? "Over the target!" : "Still short after four!";
-  feedback(correct ? "Correct! +" + CORRECT_POINTS + " points" :
-    reason + (lost ? " −" + lost + (lost === 1 ? " point" : " points") : " Try again."));
   updateScore();
-  state.numbers = [];
+  feedback(reason + (lost ? " −" + lost + (lost === 1 ? " point" : " points") : " Try again."));
 }
 
 function movePlayer(distance) {
