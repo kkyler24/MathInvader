@@ -41,6 +41,7 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
   font-variant-numeric: tabular-nums;
 }
 .target { color: #ffe18a; font-weight: 700; }
+#level-display { display: block; font-size: .75rem; color: #fff; }
 .target strong { font-size: 1.45rem; }
 .stats { display: flex; justify-content: space-around; gap: 10px; margin: 4px 0; }
 .stats dt { font-size: .875rem; }
@@ -123,6 +124,17 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
 }
 .round-card h2 { margin: 0; }
 .round-card p { margin: 6px 0 12px; }
+.level-picker { display: grid; gap: 4px; margin: 0 auto 10px; font-size: .875rem; }
+.level-picker select {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid #a5bad3;
+  border-radius: 6px;
+  background: #17263d;
+  color: white;
+  font: 600 .875rem system-ui, sans-serif;
+}
 .game-controls { display: flex; justify-content: center; gap: 12px; margin: 10px auto 0; }
 button {
   min-width: 52px;
@@ -138,11 +150,15 @@ button {
 .game-controls button { touch-action: none; }
 button:active { background: #35557d; }
 button:disabled { opacity: .55; cursor: default; }
-button:focus-visible, #Game:focus-visible { outline: 3px solid #ffe18a; outline-offset: 2px; }
+button:focus-visible, select:focus-visible, #Game:focus-visible { outline: 3px solid #ffe18a; outline-offset: 2px; }
 .instructions { max-width: 48rem; margin: 20px auto 0; }
 .instructions h2 { margin-bottom: 4px; }
 .instructions p { margin: 4px 0 10px; }
 @media (max-width: 700px) {
+  /* Smaller sprites leave room to see the gaps on a phone. Desktop stays the same. */
+  .enemy { width: 9.75%; }
+  .enemy span { font-size: clamp(.7rem, 2.9cqw, 1.25rem); }
+  .enemy-time span { font-size: clamp(.6rem, 2.45cqw, 1.05rem); }
   .game-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hud" "game"; gap: 8px; }
   .game-hud { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; padding: 5px; }
   .target, .stats { align-self: center; }

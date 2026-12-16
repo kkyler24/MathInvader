@@ -1,9 +1,11 @@
 "use strict";
 
-// Adjust round length, target range, and scoring here.
+// Adjust difficulty, round length, and scoring here.
 const ROUND_SECONDS = 60;
-const MIN_TARGET = 5;
-const MAX_TARGET = 12;
+const LEVELS = {
+  "1": { min: 5, max: 12, extra: 0 },
+  "2": { min: 13, max: 20, extra: 2 }
+};
 const CORRECT_POINTS = 3;
 const WRONG_POINTS = 2;
 const WIDTH = 800;
@@ -16,7 +18,7 @@ const SHOT_COOLDOWN = 0.35;
 const ROW_COUNT = 3;
 const ROW_SPACING = 120;
 const ROW_TOP = 54;
-const COLUMNS = 6;
+const COLUMNS = 8;
 
 const game = document.querySelector("#Game");
 const panel = document.querySelector("#round-panel");
@@ -26,7 +28,7 @@ const keys = new Set();
 const pointers = new Map();
 const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
 const state = {
-  running: false, frame: 0, score: 0, target: null, first: null,
+  running: false, frame: 0, level: "1", score: 0, target: null, first: null,
   x: WIDTH / 2, cooldown: 0, aliens: [], lasers: [], effects: [], elapsed: 0,
   nextRow: 0, rowTravel: 0, openLane: 2, lastFrame: 0, endsAt: 0
 };
@@ -81,18 +83,29 @@ function alienShell({ kind, value }) {
   return value % 2 === 0 ? "even" : "odd";
 }
 
-// Each row has a playable pair, a blank alien, and either a power-up
-// or a distractor. Two lanes stay empty, including one connected escape lane.
+// Each row has a playable pair, two blanks, and distinct extra values.
+// One extra slot can hold a power-up. Two lanes stay empty, including
+// one connected escape lane through all the rows.
 function addRow(y, sway = 0) {
   const row = state.nextRow++;
   const value = randomInt(1, state.target - 1);
+  const partner = state.target - value;
   const choices = [
     { kind: "number", value },
-    { kind: "number", value: state.target - value },
+    { kind: "number", value: partner },
     { kind: "blank" },
-    rowBonus(row) ?? { kind: "number", value: randomInt(1, MAX_TARGET) },
-    null
+    { kind: "blank" }
   ];
+  const bonus = rowBonus(row);
+  if (bonus) choices.push(bonus);
+  const max = state.target - 1 + LEVELS[state.level].extra;
+  const candidates = Array.from({ length: max }, (_, i) => i + 1)
+    .filter(candidate => candidate !== value && candidate !== partner);
+  while (choices.length < COLUMNS - 2) {
+    const index = randomInt(0, candidates.length - 1);
+    choices.push({ kind: "number", value: candidates.splice(index, 1)[0] });
+  }
+  choices.push(null);
   for (let i = choices.length - 1; i > 0; i--) {
     const j = randomInt(0, i);
     [choices[i], choices[j]] = [choices[j], choices[i]];
@@ -114,7 +127,7 @@ function addRow(y, sway = 0) {
       if (choice.kind === "blast") label.setAttribute("aria-label", "Blast");
       el.append(label);
     }
-    const lane = 90 + 124 * column;
+    const lane = 70 + 94 * column;
     const x = lane + sway;
     position(el, x, y);
     game.append(el);
@@ -124,8 +137,9 @@ function addRow(y, sway = 0) {
 
 function startBoard() {
   const previous = state.target;
-  let target = randomInt(MIN_TARGET, MAX_TARGET);
-  if (target === previous) target = target === MAX_TARGET ? MIN_TARGET : target + 1;
+  const { min, max } = LEVELS[state.level];
+  let target = randomInt(min, max);
+  if (target === previous) target = target === max ? min : target + 1;
   state.target = target;
   state.first = null;
   state.elapsed = 0;
@@ -134,6 +148,7 @@ function startBoard() {
   state.openLane = randomInt(1, COLUMNS - 2);
   for (let i = ROW_COUNT - 1; i >= 0; i--) addRow(ROW_TOP + i * ROW_SPACING);
   document.querySelector("#target").textContent = target;
+  document.querySelector("#level-display").textContent = "Level " + state.level;
   document.querySelector("#pair").textContent = "Pick two numbers";
 }
 
@@ -306,6 +321,8 @@ function tick(now) {
 
 function startRound() {
   if (state.running) return;
+  const selected = document.querySelector("#level-select").value;
+  state.level = Object.hasOwn(LEVELS, selected) ? selected : "1";
   state.score = 0;
   state.cooldown = 0;
   state.lastFrame = performance.now();

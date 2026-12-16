@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Math Invaders</title>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&display=swap" rel="stylesheet">
-  <link href="./jsFolder/index.css?v=6" rel="stylesheet">
+  <link href="./jsFolder/index.css?v=7" rel="stylesheet">
 </head>
 <body>
   <nav class="game-nav" aria-label="Back to MCLA">
@@ -15,7 +15,7 @@
     <h1 id="titleG">Math Invaders</h1>
     <div class="game-layout">
       <section class="game-hud" aria-label="Round information">
-        <div class="target">Make <strong id="target">—</strong></div>
+        <div class="target"><span id="level-display">Level 1</span> Make <strong id="target">—</strong></div>
         <dl class="stats">
           <div><dt>Score</dt><dd id="score">0</dd></div>
           <div><dt>Time</dt><dd id="time" role="timer">60s</dd></div>
@@ -29,6 +29,13 @@
             <div class="round-card">
               <h2 id="round-title">Ready?</h2>
               <p id="round-summary">Shoot two aliens whose numbers add up to the target.</p>
+              <label class="level-picker" for="level-select">
+                <span>Choose a level</span>
+                <select id="level-select">
+                  <option value="1">Level 1: Easy addition (5–12)</option>
+                  <option value="2">Level 2: Bigger sums (13–20)</option>
+                </select>
+              </label>
               <button id="start" type="button">Start round</button>
             </div>
           </div>
@@ -49,6 +56,6 @@
       <p>Use the buttons or the arrow keys and space bar. Dodge the aliens: if one hits your ship, the round ends. Aliens that fly past you don’t cost points.</p>
     </section>
   </main>
-  <script src="./jsFolder/game1.js?v=6"></script>
+  <script src="./jsFolder/game1.js?v=7"></script>
 </body>
 </html>
