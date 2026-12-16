@@ -67,17 +67,18 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
   pointer-events: none;
   user-select: none;
 }
-/* The live value is centered inside the display built into each SVG hull. */
-.enemy { width: 11.5%; text-align: center; }
+/* Place the value directly over the alien’s body, with no box or border. */
+.enemy { width: 10.25%; text-align: center; }
 .enemy img { display: block; width: 100%; }
 .enemy span {
   display: block;
   position: absolute;
   left: 50%;
   top: 60%;
+  text-shadow: 0 1px 2px #05070d;
   transform: translate(-50%, -50%);
   color: #fff;
-  font-size: clamp(.75rem, 3.1cqw, 1.5rem);
+  font-size: clamp(.75rem, 2.85cqw, 1.5rem);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -156,7 +157,7 @@ button:focus-visible, select:focus-visible, #Game:focus-visible { outline: 3px s
 .instructions p { margin: 4px 0 10px; }
 @media (max-width: 700px) {
   /* Smaller sprites leave room to see the gaps on a phone. Desktop stays the same. */
-  .enemy { width: 9.75%; }
+  .enemy { width: 8.6%; }
   .enemy span { font-size: clamp(.7rem, 2.9cqw, 1.25rem); }
   .enemy-time span { font-size: clamp(.6rem, 2.45cqw, 1.05rem); }
   .game-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hud" "game"; gap: 8px; }

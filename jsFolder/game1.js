@@ -30,7 +30,7 @@ const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
 const state = {
   running: false, frame: 0, level: "1", score: 0, target: null, first: null,
   x: WIDTH / 2, cooldown: 0, aliens: [], lasers: [], effects: [], elapsed: 0,
-  nextRow: 0, rowTravel: 0, openLane: 2, lastFrame: 0, endsAt: 0
+  nextRow: 0, rowTravel: 0, firstTimeRow: 0, lastBlastRow: -10, lastFrame: 0, endsAt: 0
 };
 const asset = {
   ship: "./jsFolder/pictures/MathApics/spaceship/spaceship3.png",
@@ -61,13 +61,24 @@ function clearBoard() {
   state.effects = [];
 }
 
-// Introduce the bonus aliens early. Later rows repeat the smaller time
-// bonuses more often; the +5s alien is the rarest.
+// Put one time alien somewhere in the starting group. After that,
+// roll for bonuses; space out the rare blasts so they do not cluster.
 function rowBonus(row) {
-  if (row === 1 || (row > 3 && row % 6 === 1)) return { kind: "blast", label: "✹" };
-  if (row > 3 && row % 11 === 9) return { kind: "time", seconds: 5, label: "+5s" };
-  if (row === 0 || row % 5 === 0) return { kind: "time", seconds: 2, label: "+2s" };
-  if (row === 2 || row % 5 === 2) return { kind: "time", seconds: 3, label: "+3s" };
+  if (row === state.firstTimeRow) {
+    const seconds = Math.random() < .7 ? 2 : 3;
+    return { kind: "time", seconds, label: "+" + seconds + "s" };
+  }
+  if (row < ROW_COUNT) return null;
+  const roll = Math.random();
+  if (roll < .09 && row - state.lastBlastRow >= 5) {
+    state.lastBlastRow = row;
+    return { kind: "blast", label: "✹" };
+  }
+  if (roll < .38 && roll >= .09) {
+    const timeRoll = Math.random();
+    const seconds = timeRoll < .6 ? 2 : timeRoll < .93 ? 3 : 5;
+    return { kind: "time", seconds, label: "+" + seconds + "s" };
+  }
   return null;
 }
 
@@ -83,41 +94,33 @@ function alienShell({ kind, value }) {
   return value % 2 === 0 ? "even" : "odd";
 }
 
-// Each row has a playable pair, two blanks, and distinct extra values.
-// One extra slot can hold a power-up. Two lanes stay empty, including
-// one connected escape lane through all the rows.
+// Fill every slot. The guaranteed pair and one random number are
+// mixed among plain aliens. Only hits can open gaps in a live row.
 function addRow(y, sway = 0) {
   const row = state.nextRow++;
   const value = randomInt(1, state.target - 1);
   const partner = state.target - value;
-  const choices = [
-    { kind: "number", value },
-    { kind: "number", value: partner },
-    { kind: "blank" },
-    { kind: "blank" }
-  ];
-  const bonus = rowBonus(row);
-  if (bonus) choices.push(bonus);
   const max = state.target - 1 + LEVELS[state.level].extra;
   const candidates = Array.from({ length: max }, (_, i) => i + 1)
     .filter(candidate => candidate !== value && candidate !== partner);
-  while (choices.length < COLUMNS - 2) {
-    const index = randomInt(0, candidates.length - 1);
-    choices.push({ kind: "number", value: candidates.splice(index, 1)[0] });
-  }
-  choices.push(null);
+  const choices = [
+    { kind: "number", value },
+    { kind: "number", value: partner },
+    { kind: "number", value: candidates[randomInt(0, candidates.length - 1)] }
+  ];
+  const bonus = rowBonus(row);
+  if (bonus) choices.push(bonus);
+  while (choices.length < COLUMNS) choices.push({ kind: "blank" });
   for (let i = choices.length - 1; i > 0; i--) {
     const j = randomInt(0, i);
     [choices[i], choices[j]] = [choices[j], choices[i]];
   }
-  choices.splice(state.openLane, 0, null);
   choices.forEach((choice, column) => {
-    if (!choice) return;
     const el = document.createElement("div");
     const shell = alienShell(choice);
     el.className = "enemy enemy-" + shell;
     if (choice.seconds) el.classList.add("time-" + choice.seconds);
-    el.append(image("./jsFolder/aliens/" + shell + ".svg"));
+    el.append(image("./jsFolder/aliens/" + shell + ".svg?v=2"));
     if (choice.kind === "blank") {
       el.setAttribute("role", "img");
       el.setAttribute("aria-label", "Blank alien");
@@ -145,7 +148,8 @@ function startBoard() {
   state.elapsed = 0;
   state.nextRow = 0;
   state.rowTravel = 0;
-  state.openLane = randomInt(1, COLUMNS - 2);
+  state.firstTimeRow = randomInt(0, ROW_COUNT - 1);
+  state.lastBlastRow = -10;
   for (let i = ROW_COUNT - 1; i >= 0; i--) addRow(ROW_TOP + i * ROW_SPACING);
   document.querySelector("#target").textContent = target;
   document.querySelector("#level-display").textContent = "Level " + state.level;
@@ -256,7 +260,7 @@ function updateLasers(dt, now) {
     laser.y -= LASER_SPEED * dt;
     // When more than one row is lined up, hit the closest alien first.
     const hit = state.aliens.reduce((nearest, alien) =>
-      Math.abs(alien.x - laser.x) <= 39 &&
+      Math.abs(alien.x - laser.x) <= 33 &&
       laser.y <= alien.y + 26 && before >= alien.y - 24 &&
       (!nearest || alien.y > nearest.y) ? alien : nearest, null
     );
@@ -302,7 +306,7 @@ function tick(now) {
   updateAliens(dt);
   updateLasers(dt, now);
   for (const alien of state.aliens) {
-    if (Math.abs(alien.x - state.x) < 46 && Math.abs(alien.y - SHIP_Y) < 34) {
+    if (Math.abs(alien.x - state.x) < 42 && Math.abs(alien.y - SHIP_Y) < 34) {
       return endRound("crash");
     }
   }
