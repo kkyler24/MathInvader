@@ -8,6 +8,7 @@ const LEVELS = {
 };
 const CORRECT_POINTS = 3;
 const WRONG_POINTS = 2;
+const MAX_NUMBERS = 4;
 const WIDTH = 800;
 const HEIGHT = 700;
 const SHIP_Y = 625;
@@ -28,7 +29,7 @@ const keys = new Set();
 const pointers = new Map();
 const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
 const state = {
-  running: false, frame: 0, level: "1", score: 0, target: null, first: null,
+  running: false, frame: 0, level: "1", score: 0, target: null, numbers: [],
   x: WIDTH / 2, cooldown: 0, aliens: [], lasers: [], effects: [], elapsed: 0,
   nextRow: 0, rowTravel: 0, firstTimeRow: 0, lastBlastRow: -10, lastFrame: 0, endsAt: 0
 };
@@ -144,7 +145,7 @@ function startBoard() {
   let target = randomInt(min, max);
   if (target === previous) target = target === max ? min : target + 1;
   state.target = target;
-  state.first = null;
+  state.numbers = [];
   state.elapsed = 0;
   state.nextRow = 0;
   state.rowTravel = 0;
@@ -153,7 +154,7 @@ function startBoard() {
   for (let i = ROW_COUNT - 1; i >= 0; i--) addRow(ROW_TOP + i * ROW_SPACING);
   document.querySelector("#target").textContent = target;
   document.querySelector("#level-display").textContent = "Level " + state.level;
-  document.querySelector("#pair").textContent = "Pick two numbers";
+  document.querySelector("#sum").textContent = "Use up to " + MAX_NUMBERS + " numbers";
 }
 
 function feedback(text) {
@@ -170,7 +171,7 @@ function removeAlien(alien) {
 }
 
 // The blast clears the eight neighboring slots. Cleared aliens never count
-// toward a pair and cannot chain-trigger another power-up.
+// toward a sum and cannot chain-trigger another power-up.
 function blast(alien, now) {
   const ring = document.createElement("div");
   ring.className = "blast-ring";
@@ -185,7 +186,7 @@ function blast(alien, now) {
   feedback("Blast! Nearby aliens cleared.");
 }
 
-// Power-ups never interrupt an unfinished addition pair.
+// Power-ups never interrupt an unfinished sum.
 function collect(alien, now) {
   removeAlien(alien);
   if (alien.kind === "blank") {
@@ -201,24 +202,26 @@ function collect(alien, now) {
     blast(alien, now);
     return;
   }
-  const pair = document.querySelector("#pair");
-  if (state.first === null) {
-    state.first = alien.value;
-    pair.textContent = `${alien.value} + ?`;
-    feedback("Shoot one more alien.");
+  // Keep collecting while the sum is below the target and slots remain.
+  // Resolve immediately on an exact hit, an overshoot, or the fourth number.
+  state.numbers.push(alien.value);
+  const count = state.numbers.length;
+  const total = state.numbers.reduce((sum, value) => sum + value, 0);
+  document.querySelector("#sum").textContent = state.numbers.join(" + ") + " = " + total;
+  if (total < state.target && count < MAX_NUMBERS) {
+    feedback("Keep adding (" + count + "/" + MAX_NUMBERS + ")");
     return;
   }
 
-  const sum = state.first + alien.value;
-  const correct = sum === state.target;
+  const correct = total === state.target;
   const previousScore = state.score;
   state.score = Math.max(0, state.score + (correct ? CORRECT_POINTS : -WRONG_POINTS));
-  pair.textContent = `${state.first} + ${alien.value} = ${sum}`;
   const lost = previousScore - state.score;
-  feedback(correct ? `Correct! +${CORRECT_POINTS} points` :
-    lost ? `Not quite. −${lost} ${lost === 1 ? "point" : "points"}` : "Not quite. Try the next pair.");
+  const reason = total > state.target ? "Over the target!" : "Still short after four!";
+  feedback(correct ? "Correct! +" + CORRECT_POINTS + " points" :
+    reason + (lost ? " −" + lost + (lost === 1 ? " point" : " points") : " Try again."));
   updateScore();
-  state.first = null;
+  state.numbers = [];
 }
 
 function movePlayer(distance) {
@@ -245,7 +248,7 @@ function updateAliens(dt) {
     alien.y += travel;
     position(alien.el, alien.x, alien.y);
   }
-  // The conveyor keeps running even when a pair scores or a row is cleared.
+  // The conveyor keeps running even when a sum scores or a row is cleared.
   state.rowTravel += travel;
   while (state.rowTravel >= ROW_SPACING) {
     state.rowTravel -= ROW_SPACING;

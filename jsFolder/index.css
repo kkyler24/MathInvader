@@ -46,8 +46,8 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
 .stats { display: flex; justify-content: space-around; gap: 10px; margin: 4px 0; }
 .stats dt { font-size: .875rem; }
 .stats dd { margin: 0; font-weight: 700; }
-.pair, #feedback { margin: 4px 0 0; }
-.pair { font-weight: 700; }
+.sum, #feedback { margin: 4px 0 0; }
+.sum { font-weight: 700; overflow-wrap: anywhere; }
 #feedback { min-height: 2.75em; color: #ffe18a; font-size: .875rem; }
 
 /* All sprite positions use the original 800 × 700 coordinate system. */
@@ -163,5 +163,6 @@ button:focus-visible, select:focus-visible, #Game:focus-visible { outline: 3px s
   .game-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hud" "game"; gap: 8px; }
   .game-hud { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; padding: 5px; }
   .target, .stats { align-self: center; }
-  .pair, #feedback { margin: 0; align-self: center; }
+  .sum, #feedback { margin: 0; align-self: center; }
+  .sum { font-size: .875rem; }
 }
