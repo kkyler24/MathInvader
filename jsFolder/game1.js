@@ -13,6 +13,10 @@ const PLAYER_SPEED = 470;
 const LASER_SPEED = 760;
 const ALIEN_SPEED = 29;
 const SHOT_COOLDOWN = 0.35;
+const ROW_COUNT = 4;
+const ROW_SPACING = 95;
+const ROW_TOP = 59;
+const COLUMNS = 6;
 
 const game = document.querySelector("#Game");
 const panel = document.querySelector("#round-panel");
@@ -23,8 +27,8 @@ const pointers = new Map();
 const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
 const state = {
   running: false, frame: 0, score: 0, target: null, first: null,
-  x: WIDTH / 2, cooldown: 0, aliens: [], lasers: [], waveTime: 0,
-  nextWaveAt: null, lastFrame: 0, endsAt: 0
+  x: WIDTH / 2, cooldown: 0, aliens: [], lasers: [], effects: [], elapsed: 0,
+  nextRow: 0, rowTravel: 0, lastFrame: 0, endsAt: 0
 };
 const asset = {
   ship: "./jsFolder/pictures/MathApics/spaceship/spaceship3.png",
@@ -49,42 +53,65 @@ function randomInt(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
-function clearWave() {
-  for (const entity of [...state.aliens, ...state.lasers]) entity.el.remove();
+function clearBoard() {
+  for (const entity of [...state.aliens, ...state.lasers, ...state.effects]) entity.el.remove();
   state.aliens = [];
   state.lasers = [];
+  state.effects = [];
 }
 
-// Every wave has a valid pair plus four other numbers. Shuffle positions,
-// then keep each value unchanged until the player sees a new wave.
-function spawnWave() {
-  clearWave();
+// Introduce the bonus aliens early. Later rows repeat the smaller time
+// bonuses more often; the +5s alien is the rarest.
+function rowBonus(row) {
+  if (row === 1 || (row > 3 && row % 6 === 1)) return { kind: "blast", label: "✹" };
+  if (row > 3 && row % 11 === 9) return { kind: "time", seconds: 5, label: "+5s" };
+  if (row === 0 || row % 5 === 0) return { kind: "time", seconds: 2, label: "+2s" };
+  if (row === 2 || row % 5 === 2) return { kind: "time", seconds: 3, label: "+3s" };
+  return null;
+}
+
+// Seed each row with two valid pairs, then shuffle the aliens so the
+// numbers do not always appear in the same lanes.
+function addRow(y, sway = 0) {
+  const row = state.nextRow++;
+  const choices = [];
+  for (let i = 0; i < 2; i++) {
+    const value = randomInt(1, state.target - 1);
+    choices.push({ kind: "number", value }, { kind: "number", value: state.target - value });
+  }
+  const bonus = rowBonus(row);
+  if (bonus) choices.push(bonus);
+  while (choices.length < COLUMNS) choices.push({ kind: "number", value: randomInt(1, MAX_TARGET) });
+  for (let i = choices.length - 1; i > 0; i--) {
+    const j = randomInt(0, i);
+    [choices[i], choices[j]] = [choices[j], choices[i]];
+  }
+  choices.forEach((choice, column) => {
+    const el = document.createElement("div");
+    el.className = "enemy enemy-" + choice.kind;
+    if (choice.seconds) el.classList.add("time-" + choice.seconds);
+    const label = document.createElement("span");
+    label.textContent = choice.label ?? choice.value;
+    if (choice.kind === "blast") label.setAttribute("aria-label", "Blast");
+    el.append(image(asset.alien), label);
+    const lane = 90 + 124 * column;
+    const x = lane + sway;
+    position(el, x, y);
+    game.append(el);
+    state.aliens.push({ ...choice, x, y, lane, row, column, el });
+  });
+}
+
+function startBoard() {
   const previous = state.target;
   let target = randomInt(MIN_TARGET, MAX_TARGET);
   if (target === previous) target = target === MAX_TARGET ? MIN_TARGET : target + 1;
   state.target = target;
   state.first = null;
-  state.waveTime = 0;
-  state.nextWaveAt = null;
-
-  const first = randomInt(1, target - 1);
-  const values = [first, target - first];
-  while (values.length < 6) values.push(randomInt(1, MAX_TARGET));
-  for (let i = values.length - 1; i > 0; i--) {
-    const j = randomInt(0, i);
-    [values[i], values[j]] = [values[j], values[i]];
-  }
-  state.aliens = values.map((value, i) => {
-    const el = document.createElement("div");
-    el.className = "enemy";
-    const label = document.createElement("span");
-    label.textContent = value;
-    el.append(image(asset.alien), label);
-    const x = 90 + 124 * i;
-    position(el, x, 85);
-    game.append(el);
-    return { x, y: 85, lane: x, value, el };
-  });
+  state.elapsed = 0;
+  state.nextRow = 0;
+  state.rowTravel = 0;
+  for (let i = ROW_COUNT - 1; i >= 0; i--) addRow(ROW_TOP + i * ROW_SPACING);
   document.querySelector("#target").textContent = target;
   document.querySelector("#pair").textContent = "Pick two numbers";
 }
@@ -97,10 +124,39 @@ function updateScore() {
   document.querySelector("#score").textContent = state.score;
 }
 
-// A hit collects one number. Only the second hit scores the pair.
-function collect(alien, now) {
+function removeAlien(alien) {
   alien.el.remove();
   state.aliens = state.aliens.filter(other => other !== alien);
+}
+
+// The blast clears the eight neighboring slots. Cleared aliens never count
+// toward a pair and cannot chain-trigger another power-up.
+function blast(alien, now) {
+  const ring = document.createElement("div");
+  ring.className = "blast-ring";
+  ring.setAttribute("aria-hidden", "true");
+  position(ring, alien.x, alien.y);
+  game.append(ring);
+  state.effects.push({ el: ring, expires: now + 430 });
+  const neighbors = state.aliens.filter(other =>
+    Math.abs(other.row - alien.row) <= 1 && Math.abs(other.column - alien.column) <= 1
+  );
+  for (const other of neighbors) removeAlien(other);
+  feedback("Blast! Nearby aliens cleared.");
+}
+
+// Power-ups never interrupt an unfinished addition pair.
+function collect(alien, now) {
+  removeAlien(alien);
+  if (alien.kind === "time") {
+    state.endsAt += alien.seconds * 1000;
+    feedback("+" + alien.seconds + " seconds!");
+    return;
+  }
+  if (alien.kind === "blast") {
+    blast(alien, now);
+    return;
+  }
   const pair = document.querySelector("#pair");
   if (state.first === null) {
     state.first = alien.value;
@@ -118,8 +174,7 @@ function collect(alien, now) {
   feedback(correct ? `Correct! +${CORRECT_POINTS} points` :
     lost ? `Not quite. −${lost} ${lost === 1 ? "point" : "points"}` : "Not quite. Try the next pair.");
   updateScore();
-  clearWave();
-  state.nextWaveAt = now + 1350;
+  state.first = null;
 }
 
 function movePlayer(distance) {
@@ -128,7 +183,7 @@ function movePlayer(distance) {
 }
 
 function shoot() {
-  if (!state.running || state.nextWaveAt !== null || state.cooldown > 0) return;
+  if (!state.running || state.cooldown > 0) return;
   const el = image(asset.laser, "laser");
   const y = SHIP_Y - 28;
   position(el, state.x, y);
@@ -138,12 +193,19 @@ function shoot() {
 }
 
 function updateAliens(dt) {
-  state.waveTime += dt;
-  const sway = Math.sin(state.waveTime * 1.45) * 22;
+  state.elapsed += dt;
+  const sway = Math.sin(state.elapsed * 1.45) * 22;
+  const travel = ALIEN_SPEED * dt;
   for (const alien of state.aliens) {
     alien.x = alien.lane + sway;
-    alien.y += ALIEN_SPEED * dt;
+    alien.y += travel;
     position(alien.el, alien.x, alien.y);
+  }
+  // The conveyor keeps running even when a pair scores or a row is cleared.
+  state.rowTravel += travel;
+  while (state.rowTravel >= ROW_SPACING) {
+    state.rowTravel -= ROW_SPACING;
+    addRow(ROW_TOP + state.rowTravel, sway);
   }
 }
 
@@ -152,15 +214,16 @@ function updateLasers(dt, now) {
   for (const laser of [...state.lasers]) {
     const before = laser.y;
     laser.y -= LASER_SPEED * dt;
-    const hit = state.aliens.find(alien =>
-      Math.abs(alien.x - laser.x) <= 33 &&
-      laser.y <= alien.y + 23 && before >= alien.y - 23
+    // When more than one row is lined up, hit the closest alien first.
+    const hit = state.aliens.reduce((nearest, alien) =>
+      Math.abs(alien.x - laser.x) <= 35 &&
+      laser.y <= alien.y + 30 && before >= alien.y - 29 &&
+      (!nearest || alien.y > nearest.y) ? alien : nearest, null
     );
     if (hit || laser.y < -20) {
       laser.el.remove();
       state.lasers = state.lasers.filter(other => other !== laser);
       if (hit) collect(hit, now);
-      if (state.nextWaveAt !== null) break;
     } else {
       position(laser.el, laser.x, laser.y);
     }
@@ -172,7 +235,7 @@ function endRound(reason) {
   cancelAnimationFrame(state.frame);
   keys.clear();
   pointers.clear();
-  clearWave();
+  clearBoard();
   if (reason === "crash") state.ship.remove();
   for (const button of buttons) button.disabled = true;
   document.querySelector("#round-title").textContent = reason === "crash" ? "Ship hit!" : "Time’s up!";
@@ -194,27 +257,25 @@ function tick(now) {
   const held = control => keys.has(control) || [...pointers.values()].includes(control);
   movePlayer((Number(held("right")) - Number(held("left"))) * PLAYER_SPEED * dt);
   state.cooldown = Math.max(0, state.cooldown - dt);
-  if (state.nextWaveAt !== null && now >= state.nextWaveAt) spawnWave();
   if (held("space")) shoot();
 
-  if (state.nextWaveAt === null) {
-    updateAliens(dt);
-    updateLasers(dt, now);
-    for (const alien of state.aliens) {
-      if (Math.abs(alien.x - state.x) < 51 && Math.abs(alien.y - SHIP_Y) < 39) {
-        return endRound("crash");
-      }
-    }
-    state.aliens = state.aliens.filter(alien => {
-      if (alien.y < HEIGHT + 50) return true;
-      alien.el.remove();
-      return false;
-    });
-    if (state.aliens.length === 0 && state.nextWaveAt === null) {
-      feedback("Those aliens flew past. Try the next pair!");
-      spawnWave();
+  updateAliens(dt);
+  updateLasers(dt, now);
+  for (const alien of state.aliens) {
+    if (Math.abs(alien.x - state.x) < 51 && Math.abs(alien.y - SHIP_Y) < 39) {
+      return endRound("crash");
     }
   }
+  state.aliens = state.aliens.filter(alien => {
+    if (alien.y < HEIGHT + 50) return true;
+    alien.el.remove();
+    return false;
+  });
+  state.effects = state.effects.filter(effect => {
+    if (now < effect.expires) return true;
+    effect.el.remove();
+    return false;
+  });
   state.frame = requestAnimationFrame(tick);
 }
 
@@ -232,7 +293,7 @@ function startRound() {
   document.querySelector("#time").textContent = `${ROUND_SECONDS}s`;
   feedback("");
   movePlayer(WIDTH / 2 - state.x);
-  spawnWave();
+  startBoard();
   panel.hidden = true;
   for (const button of buttons) button.disabled = false;
   game.focus({ preventScroll: true });

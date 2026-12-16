@@ -47,7 +47,7 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
 .stats dd { margin: 0; font-weight: 700; }
 .pair, #feedback { margin: 4px 0 0; }
 .pair { font-weight: 700; }
-#feedback { min-height: 1.5em; color: #ffe18a; font-size: .875rem; }
+#feedback { min-height: 2.75em; color: #ffe18a; font-size: .875rem; }
 
 /* All sprite positions use the original 800 × 700 coordinate system. */
 #Game {
@@ -65,19 +65,43 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
   pointer-events: none;
   user-select: none;
 }
-.enemy { width: 8%; text-align: center; }
-.enemy img { display: block; width: 100%; }
+/* Put the value on the sprite itself, not in a label below it. */
+.enemy { width: 13%; text-align: center; }
+.enemy img { display: block; width: 100%; image-rendering: pixelated; }
 .enemy span {
-  display: inline-block;
-  min-width: 2ch;
-  padding: 1px 3px;
-  border: 1px solid #a5bad3;
-  border-radius: 5px;
-  background: #101d31;
-  color: white;
-  font-size: clamp(.875rem, 2.8vw, 1.4rem);
-  font-weight: 800;
-  line-height: 1.1;
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px #101522;
+  font-size: clamp(.875rem, 3vw, 1.5rem);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+.enemy-time img { filter: hue-rotate(276deg) saturate(1.5) drop-shadow(0 0 5px #ffd166); }
+.enemy-time.time-5 img { filter: hue-rotate(176deg) saturate(1.6) drop-shadow(0 0 6px #ff7979); }
+.enemy-time span { color: #fff0a8; }
+.enemy-blast img { filter: hue-rotate(84deg) saturate(1.5) drop-shadow(0 0 5px #ceacff); }
+.enemy-blast span { color: #f2daff; }
+.blast-ring {
+  position: absolute;
+  width: 34%;
+  aspect-ratio: 1;
+  border: 3px solid #f2daff;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(.25);
+  pointer-events: none;
+  animation: blast-ring .43s ease-out forwards;
+}
+@keyframes blast-ring {
+  to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blast-ring { animation: none; opacity: .6; transform: translate(-50%, -50%); }
 }
 .player { width: 7.5%; z-index: 1; }
 .laser { height: 4.3%; }
