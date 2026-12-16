@@ -1,0 +1,14 @@
+# Keep historic experiments in the repo without serving them as game pages.
+exclude:
+  - .history
+  - node_modules
+  - package.json
+  - package-lock.json
+  - jsFolder/node_modules
+  - jsFolder/package.json
+  - jsFolder/package-lock.json
+  - jsFolder/UIAssets
+  - jsFolder/Aliens.js
+  - jsFolder/Alienstyle.css
+  - jsFolder/game.js
+  - jsFolder/tokens.js
