@@ -1,408 +1,275 @@
-const GAME_WIDTH = 800;
-const GAME_HEIGHT = 700;
+"use strict";
 
-const KEY_CODE_LEFT = 37;
-const KEY_CODE_RIGHT = 39;
-const KEY_CODE_SPACE = 32;
-const POINT_VALUE = 0;
-// needed to calculate clamp so player an enemies so no move off screen.
-const PLAYER_WIDTH = 30;
-// ship movement speed
-const PLAYER_MAX_SPEED = 500.0;
-const LASER_MAX_SPEED = 300.0;
-const LASER_COOLDOWN = 0.5;
+// Adjust round length, target range, and scoring here.
+const ROUND_SECONDS = 60;
+const MIN_TARGET = 5;
+const MAX_TARGET = 12;
+const CORRECT_POINTS = 3;
+const WRONG_POINTS = 2;
+const WIDTH = 800;
+const HEIGHT = 700;
+const SHIP_Y = 625;
+const PLAYER_SPEED = 470;
+const LASER_SPEED = 760;
+const ALIEN_SPEED = 29;
+const SHOT_COOLDOWN = 0.35;
 
-const TOKENS_PER_ROW = 10;
-const ENEMIES_PER_ROW = 10;
-const ENEMY_HORIZONTAL_PADDING = 50;
-const ENEMY_VERTICAL_PADDING = 70;
-const ENEMY_VERTICAL_SPACING = 80;
-const ENEMY_COOLDOWN = 5.0;
-// contains entire state of game which included position of player, lasers and enemies on screen.
-// const tokensArray = [
-//   {
-//     url: "./jsFolder/pictures/MathApics/invaders_png/one.png",
-//     point: 1,
-//   },
-//   {
-//     url: "./jsFolder/pictures/MathApics/invaders_png/two.png",
-//     point: 2,
-//   },
-//   {
-//     url: "./jsFolder/pictures/MathApics/invaders_png/three.png",
-//     point: 3,
-//   },
-//   {
-//     url: "./jsFolder/pictures/MathApics/invaders_png/four.png",
-//     point: 4,
-//   },
-//   {
-//     url: "./jsFolder/pictures/MathApics/invaders_png/five.png",
-//     point: 5,
-//   },
-//   {
-//     url: "./jsFolder/pictures/MathApics/invaders_png/six.png",
-//     point: 6,
-//   },
-//   {
-//     url: "./jsFolder/pictures/MathApics/invaders_png/seven.png",
-//     point: 7,
-//   },
-//   {
-//     url: "./jsFolder/pictures/MathApics/invaders_png/eight.png",
-//     point: 8,
-//   },
-//   {
-//     url: "./jsFolder/pictures/MathApics/invaders_png/nine.png",
-//     point: 9,
-//   },
-// ];
-
-const GAME_STATE = {
-  lastTime: Date.now(),
-  // setting the keys pressed to false
-  leftPressed: false,
-  rightPressed: false,
-  spacePressed: false,
-  // players
-  playerX: 0,
-  playerY: 0,
-  playerCooldown: 0,
-  lasers: [],
-  enemies: [],
-  // tokens: [],
-  pointvalue: [],
-  enemyLasers: [],
-  gameOver: false,
+const game = document.querySelector("#Game");
+const panel = document.querySelector("#round-panel");
+const startButton = document.querySelector("#start");
+const buttons = [...document.querySelectorAll(".game-controls button")];
+const keys = new Set();
+const pointers = new Map();
+const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
+const state = {
+  running: false, frame: 0, score: 0, target: null, first: null,
+  x: WIDTH / 2, cooldown: 0, aliens: [], lasers: [], waveTime: 0,
+  nextWaveAt: null, lastFrame: 0, endsAt: 0
+};
+const asset = {
+  ship: "./jsFolder/pictures/MathApics/spaceship/spaceship3.png",
+  alien: "./jsFolder/pictures/MathApics/invaders_png/angerangryalien1.png",
+  laser: "./jsFolder/pictures/img/laser-blue-1.png"
 };
 
-function rectsIntersect(r1, r2) {
-  return !(
-    r2.left > r1.right ||
-    r2.right < r1.left ||
-    r2.top > r1.bottom ||
-    r2.bottom < r1.top
-  );
+function position(el, x, y) {
+  el.style.left = `${x / WIDTH * 100}%`;
+  el.style.top = `${y / HEIGHT * 100}%`;
 }
 
-// positioning for our enemies
-function setPosition($el, x, y) {
-  // Keep the original coordinates for gameplay and scale only the rendered positions.
-  $el.style.left = `${(x / GAME_WIDTH) * 100}%`;
-  $el.style.top = `${(y / GAME_HEIGHT) * 100}%`;
+function image(src, className = "") {
+  const el = document.createElement("img");
+  el.src = src;
+  el.alt = "";
+  el.className = className;
+  return el;
 }
 
-// calculates restraints of objects on Canvas, so they do not move beyond canvas
-function clamp(v, min, max) {
-  // is input value smaller than minumum, yes? return min
-  if (v < min) {
-    return min;
-    // is input value larger than maximum, yes? return max
-  } else if (v > max) {
-    return max;
-    // else give average
-  } else {
-    return v;
+function randomInt(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function clearWave() {
+  for (const entity of [...state.aliens, ...state.lasers]) entity.el.remove();
+  state.aliens = [];
+  state.lasers = [];
+}
+
+// Every wave has a valid pair plus four other numbers. Shuffle positions,
+// then keep each value unchanged until the player sees a new wave.
+function spawnWave() {
+  clearWave();
+  const previous = state.target;
+  let target = randomInt(MIN_TARGET, MAX_TARGET);
+  if (target === previous) target = target === MAX_TARGET ? MIN_TARGET : target + 1;
+  state.target = target;
+  state.first = null;
+  state.waveTime = 0;
+  state.nextWaveAt = null;
+
+  const first = randomInt(1, target - 1);
+  const values = [first, target - first];
+  while (values.length < 6) values.push(randomInt(1, MAX_TARGET));
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = randomInt(0, i);
+    [values[i], values[j]] = [values[j], values[i]];
   }
+  state.aliens = values.map((value, i) => {
+    const el = document.createElement("div");
+    el.className = "enemy";
+    const label = document.createElement("span");
+    label.textContent = value;
+    el.append(image(asset.alien), label);
+    const x = 90 + 124 * i;
+    position(el, x, 85);
+    game.append(el);
+    return { x, y: 85, lane: x, value, el };
+  });
+  document.querySelector("#target").textContent = target;
+  document.querySelector("#pair").textContent = "Pick two numbers";
 }
 
-function rand(min, max) {
-  if (min === undefined) min = 0;
-  if (max === undefined) max = 1;
-  return min + Math.random() * (max - min);
+function feedback(text) {
+  document.querySelector("#feedback").textContent = text;
 }
 
-function createPlayer($container) {
-  // position of player in middle of screen you can reference the global var of gamewidth like you did below, for future refrence. this will keep the palyer on the game board.
-  GAME_STATE.playerX = GAME_WIDTH / 2;
-  GAME_STATE.playerY = GAME_HEIGHT - 70;
-  const $player = document.createElement("img");
-  $player.src = "./jsFolder/pictures/MathApics/spaceship/spaceship3.png";
-  $player.alt = "";
-  $player.className = "player";
-  $container.appendChild($player);
-  setPosition($player, GAME_STATE.playerX, GAME_STATE.playerY);
+function updateScore() {
+  document.querySelector("#score").textContent = state.score;
 }
 
-// you lose, when player is hit but laser.
-function destroyPlayer($container, player) {
-  $container.removeChild(player);
-  GAME_STATE.gameOver = true;
-  // const audio = new Audio("sound/sfx-lose.ogg");
-  // audio.play();
-}
-
-function updatePlayer(dt, $container) {
-  if (GAME_STATE.leftPressed) {
-    GAME_STATE.playerX -= dt * PLAYER_MAX_SPEED;
-  }
-  if (GAME_STATE.rightPressed) {
-    GAME_STATE.playerX += dt * PLAYER_MAX_SPEED;
-  }
-
-  GAME_STATE.playerX = clamp(
-    GAME_STATE.playerX,
-    PLAYER_WIDTH,
-    GAME_WIDTH - PLAYER_WIDTH
-  );
-
-  if (GAME_STATE.spacePressed && GAME_STATE.playerCooldown <= 0) {
-    shoot($container);
-  }
-  if (GAME_STATE.playerCooldown > 0) {
-    GAME_STATE.playerCooldown -= dt;
-  }
-
-  const player = document.querySelector(".player");
-  setPosition(player, GAME_STATE.playerX, GAME_STATE.playerY);
-}
-
-function shoot($container = document.querySelector(".Game")) {
-  if (GAME_STATE.gameOver || GAME_STATE.playerCooldown > 0) return;
-  createLaser($container, GAME_STATE.playerX, GAME_STATE.playerY);
-  GAME_STATE.playerCooldown = LASER_COOLDOWN;
-}
-
-function destroyEnemy($container, enemy) {
-  $container.removeChild(enemy.$element1);
-  enemy.isDead = true;
-}
-
-// laser container
-function createLaser($container, x, y) {
-  const $element = document.createElement("img");
-  $element.src = "./jsFolder/pictures/img/laser-blue-1.png";
-  $element.alt = "";
-  $element.className = "laser";
-  $container.appendChild($element);
-  const laser = { x, y, $element };
-  GAME_STATE.lasers.push(laser);
-  // const audio = new Audio("./pictures/sound/sfx-laser1.ogg");
-  // audio.play();
-  setPosition($element, x, y);
-}
-
-function updateLasers(dt, $container) {
-  const lasers = GAME_STATE.lasers;
-  for (let i = 0; i < lasers.length; i++) {
-    const laser = lasers[i];
-    laser.y -= dt * LASER_MAX_SPEED;
-    if (laser.y < 0) {
-      destroyLaser($container, laser);
-      continue;
-    }
-    setPosition(laser.$element, laser.x, laser.y);
-    const r1 = laser.$element.getBoundingClientRect();
-    const enemies = GAME_STATE.enemies;
-    for (let j = 0; j < enemies.length; j++) {
-      const enemy = enemies[j];
-      if (enemy.isDead) continue;
-      const r2 = enemy.$element1.getBoundingClientRect();
-      if (rectsIntersect(r1, r2)) {
-        // Enemy was hit
-        destroyEnemy($container, enemy);
-        destroyLaser($container, laser);
-        break;
-      }
-    }
-  }
-  GAME_STATE.lasers = GAME_STATE.lasers.filter((e) => !e.isDead);
-}
-
-function destroyLaser($container, laser) {
-  $container.removeChild(laser.$element);
-  laser.isDead = true;
-}
-
-// // CREATE ENEMY
-function createEnemy($container, x, y) {
-  const $element1 = document.createElement("img");
-  // const $element2 = document.createElement("img");
-  // const $element3 = document.createElement("img");
-  $element1.src =
-    "./jsFolder/pictures/MathApics/invaders_png/angerangryalien1.png";
-  // $element2.src = "./jsFolder/pictures/MathApics/invaders_png/orange.png";
-  // $element3.src = "./jsFolder/pictures/MathApics/invaders_png/red.png";
-  $element1.alt = "";
-  $element1.className = "enemy";
-  // $element2.className = "enemy";
-  // $element3.className = "enemy";
-  $container.appendChild($element1);
-  // $container.appendChild($element2);
-  // $container.appendChild($element3);
-  const enemy = {
-    x,
-    y,
-    cooldown: rand(0.5, ENEMY_COOLDOWN),
-    $element1,
-    // $element2,
-    // $element3,
-  };
-  GAME_STATE.enemies.push(enemy);
-  // setPosition($element3, x + 80, y);
-  // setPosition($element1, x + 40, y);
-  setPosition($element1, x, y);
-}
-
-function updateEnemies(dt, $container) {
-  // rotates enemy around in circular function
-  const dx = Math.sin(GAME_STATE.lastTime / 1000.0) * 50;
-  const dy = Math.cos(GAME_STATE.lastTime / 1000.0) * 10;
-
-  const enemies = GAME_STATE.enemies;
-  for (let i = 0; i < enemies.length; i++) {
-    const enemy = enemies[i];
-    const x = enemy.x + dx;
-    const y = enemy.y + dy;
-    setPosition(enemy.$element1, x, y);
-    enemy.cooldown -= dt;
-    if (enemy.cooldown <= 0) {
-      createEnemyLaser($container, x, y);
-      enemy.cooldown = ENEMY_COOLDOWN;
-    }
-  }
-  GAME_STATE.enemies = GAME_STATE.enemies.filter((e) => !e.isDead);
-}
-
-// tokens
-// function createTokens($container, x, y) {
-//   const $element = document.createElement("img");
-//   const index = Math.random() * tokensArray.lenghth;
-//   $element.src = tokensArray[index].url;
-//   $element.className = "token";
-//   $element.setAttribute("data-point", tokensArray[index].point);
-//   $container.appendChild($element);
-//   const tokens = { x, y, $element };
-//   GAME_STATE.tokens.push(tokens);
-//   // const audio = new Audio("./pictures/sound/sfx-laser1.ogg");
-//   // audio.play();
-//   setPosition($element, x, y);
-// }
-
-// function updateTokens(dt, $container) {
-//   const tokens = GAME_STATE.tokens;
-//   for (let i = 0; i < tokensArray.length; i++) {
-//     const tokens = tokens[i];
-//     tokens.y -= dt * LASER_MAX_SPEED;
-//     if (tokens.y < 0) {
-//       destroyLaser($container, tokens);
-//     }
-//     setPosition(tokens.$element, tokens.x, tokens.y);
-//     const r1 = tokens.$element.getBoundingClientRect();
-//     const enemies = GAME_STATE.enemies;
-//     for (let j = 0; j < enemies.length; j++) {
-//       const enemy = enemies[j];
-//       if (enemy.isDead) continue;
-//       const r2 = enemy.$element.getBoundingClientRect();
-//       if (rectsIntersect(r1, r2)) {
-//         // Enemy was hit
-//         destroyToken($container, tokens);
-//         // get attribute point form container nd push into array.
-//       }
-//     }
-//   }
-//   GAME_STATE.tokens = GAME_STATE.tokens.filter((e) => !e.isDead);
-// }
-
-function init() {
-  const $container = document.querySelector(".Game");
-  createPlayer($container);
-
-  const enemySpacing =
-    (GAME_WIDTH - ENEMY_HORIZONTAL_PADDING * 1) / ENEMIES_PER_ROW - 2;
-  for (let j = 0; j < 3; j++) {
-    const y = ENEMY_VERTICAL_PADDING + j * ENEMY_VERTICAL_SPACING;
-    for (let i = 0; i < ENEMIES_PER_ROW; i++) {
-      const x = i * enemySpacing + ENEMY_HORIZONTAL_PADDING;
-      createEnemy($container, x, y);
-    }
-  }
-}
-
-function update(e) {
-  const currentTime = Date.now();
-  const dt = Math.min((currentTime - GAME_STATE.lastTime) / 1000.0, 0.05);
-
-  // display gameover block
-  if (GAME_STATE.gameOver) {
-    document.querySelector(".game-over").style.display = "block";
+// A hit collects one number. Only the second hit scores the pair.
+function collect(alien, now) {
+  alien.el.remove();
+  state.aliens = state.aliens.filter(other => other !== alien);
+  const pair = document.querySelector("#pair");
+  if (state.first === null) {
+    state.first = alien.value;
+    pair.textContent = `${alien.value} + ?`;
+    feedback("Shoot one more alien.");
     return;
   }
 
-  // display winning
-  function playerHasWon() {
-    return GAME_STATE.enemies.length === 0;
+  const sum = state.first + alien.value;
+  const correct = sum === state.target;
+  const previousScore = state.score;
+  state.score = Math.max(0, state.score + (correct ? CORRECT_POINTS : -WRONG_POINTS));
+  pair.textContent = `${state.first} + ${alien.value} = ${sum}`;
+  const lost = previousScore - state.score;
+  feedback(correct ? `Correct! +${CORRECT_POINTS} points` :
+    lost ? `Not quite. −${lost} ${lost === 1 ? "point" : "points"}` : "Not quite. Try the next pair.");
+  updateScore();
+  clearWave();
+  state.nextWaveAt = now + 1350;
+}
+
+function movePlayer(distance) {
+  state.x = Math.max(30, Math.min(WIDTH - 30, state.x + distance));
+  position(state.ship, state.x, SHIP_Y);
+}
+
+function shoot() {
+  if (!state.running || state.nextWaveAt !== null || state.cooldown > 0) return;
+  const el = image(asset.laser, "laser");
+  const y = SHIP_Y - 28;
+  position(el, state.x, y);
+  game.append(el);
+  state.lasers.push({ x: state.x, y, el });
+  state.cooldown = SHOT_COOLDOWN;
+}
+
+function updateAliens(dt) {
+  state.waveTime += dt;
+  const sway = Math.sin(state.waveTime * 1.45) * 22;
+  for (const alien of state.aliens) {
+    alien.x = alien.lane + sway;
+    alien.y += ALIEN_SPEED * dt;
+    position(alien.el, alien.x, alien.y);
   }
-
-  const $container = document.querySelector(".Game");
-  updatePlayer(dt, $container);
-  updateLasers(dt, $container);
-
-  GAME_STATE.lastTime = currentTime;
-  window.requestAnimationFrame(update);
 }
 
-const pressedKeys = new Set();
-const pressedPointers = new Map();
-const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
-
-function syncControls() {
-  const active = (key) => pressedKeys.has(key) || [...pressedPointers.values()].includes(key);
-  GAME_STATE.leftPressed = active("left");
-  GAME_STATE.rightPressed = active("right");
-  GAME_STATE.spacePressed = active("space");
+// Use board coordinates for hits so the rules are the same on every screen.
+function updateLasers(dt, now) {
+  for (const laser of [...state.lasers]) {
+    const before = laser.y;
+    laser.y -= LASER_SPEED * dt;
+    const hit = state.aliens.find(alien =>
+      Math.abs(alien.x - laser.x) <= 33 &&
+      laser.y <= alien.y + 23 && before >= alien.y - 23
+    );
+    if (hit || laser.y < -20) {
+      laser.el.remove();
+      state.lasers = state.lasers.filter(other => other !== laser);
+      if (hit) collect(hit, now);
+      if (state.nextWaveAt !== null) break;
+    } else {
+      position(laser.el, laser.x, laser.y);
+    }
+  }
 }
 
-function onKeyDown(e) {
-  const control = controls[e.code];
-  if (!control || e.target.closest?.("button, a")) return;
-  e.preventDefault();
-  if (control === "space" && !e.repeat) shoot();
-  pressedKeys.add(control);
-  syncControls();
+function endRound(reason) {
+  state.running = false;
+  cancelAnimationFrame(state.frame);
+  keys.clear();
+  pointers.clear();
+  clearWave();
+  if (reason === "crash") state.ship.remove();
+  for (const button of buttons) button.disabled = true;
+  document.querySelector("#round-title").textContent = reason === "crash" ? "Ship hit!" : "Time’s up!";
+  document.querySelector("#round-summary").textContent = `Final score: ${state.score}`;
+  startButton.textContent = "Play again";
+  panel.hidden = false;
+  startButton.focus({ preventScroll: true });
 }
 
-function onKeyUp(e) {
-  pressedKeys.delete(controls[e.code]);
-  syncControls();
+function tick(now) {
+  if (!state.running) return;
+  const dt = Math.min(Math.max(0, now - state.lastFrame) / 1000, 0.05);
+  state.lastFrame = now;
+  const remaining = Math.max(0, Math.ceil((state.endsAt - now) / 1000));
+  const timer = document.querySelector("#time");
+  if (timer.textContent !== `${remaining}s`) timer.textContent = `${remaining}s`;
+  if (remaining === 0) return endRound("time");
+
+  const held = control => keys.has(control) || [...pointers.values()].includes(control);
+  movePlayer((Number(held("right")) - Number(held("left"))) * PLAYER_SPEED * dt);
+  state.cooldown = Math.max(0, state.cooldown - dt);
+  if (state.nextWaveAt !== null && now >= state.nextWaveAt) spawnWave();
+  if (held("space")) shoot();
+
+  if (state.nextWaveAt === null) {
+    updateAliens(dt);
+    updateLasers(dt, now);
+    for (const alien of state.aliens) {
+      if (Math.abs(alien.x - state.x) < 51 && Math.abs(alien.y - SHIP_Y) < 39) {
+        return endRound("crash");
+      }
+    }
+    state.aliens = state.aliens.filter(alien => {
+      if (alien.y < HEIGHT + 50) return true;
+      alien.el.remove();
+      return false;
+    });
+    if (state.aliens.length === 0 && state.nextWaveAt === null) {
+      feedback("Those aliens flew past. Try the next pair!");
+      spawnWave();
+    }
+  }
+  state.frame = requestAnimationFrame(tick);
 }
 
-// Pointer capture keeps holding a control reliable without trapping page scrolling.
-for (const button of document.querySelectorAll(".game-controls button")) {
-  button.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
+function startRound() {
+  if (state.running) return;
+  state.score = 0;
+  state.cooldown = 0;
+  state.lastFrame = performance.now();
+  state.endsAt = state.lastFrame + ROUND_SECONDS * 1000;
+  state.ship?.remove();
+  state.ship = image(asset.ship, "player");
+  game.append(state.ship);
+  state.running = true;
+  updateScore();
+  document.querySelector("#time").textContent = `${ROUND_SECONDS}s`;
+  feedback("");
+  movePlayer(WIDTH / 2 - state.x);
+  spawnWave();
+  panel.hidden = true;
+  for (const button of buttons) button.disabled = false;
+  game.focus({ preventScroll: true });
+  state.frame = requestAnimationFrame(tick);
+}
+
+startButton.addEventListener("click", startRound);
+window.addEventListener("keydown", event => {
+  const control = controls[event.code];
+  if (!state.running || !control || event.target.closest?.("button, a")) return;
+  event.preventDefault();
+  keys.add(control);
+  if (control === "space" && !event.repeat) shoot();
+});
+window.addEventListener("keyup", event => keys.delete(controls[event.code]));
+
+// Pointer capture keeps held touch controls working when fingers slide.
+for (const button of buttons) {
+  button.disabled = true;
+  button.addEventListener("pointerdown", event => {
+    if (!state.running || event.button !== 0) return;
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
-    if (button.dataset.key === "space") shoot();
-    pressedPointers.set(event.pointerId, button.dataset.key);
-    syncControls();
-  });
-  button.addEventListener("click", (event) => {
-    // Keyboard and assistive-technology activation does not have a pointer.
-    if (event.detail !== 0) return;
     const key = button.dataset.key;
-    if (key === "space") {
-      shoot();
-    } else {
-      GAME_STATE.playerX = clamp(GAME_STATE.playerX + (key === "left" ? -32 : 32),
-        PLAYER_WIDTH, GAME_WIDTH - PLAYER_WIDTH);
-    }
+    pointers.set(event.pointerId, key);
+    if (key === "space") shoot();
+    else movePlayer(key === "left" ? -12 : 12);
+    game.focus({ preventScroll: true });
+  });
+  button.addEventListener("click", event => {
+    if (!state.running || event.detail !== 0) return;
+    const key = button.dataset.key;
+    if (key === "space") shoot();
+    else movePlayer(key === "left" ? -42 : 42);
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    button.addEventListener(type, (event) => {
-      pressedPointers.delete(event.pointerId);
-      syncControls();
-    });
+    button.addEventListener(type, event => pointers.delete(event.pointerId));
   }
 }
-
-window.addEventListener("blur", () => {
-  pressedKeys.clear();
-  pressedPointers.clear();
-  syncControls();
-});
-
-init();
-window.addEventListener("keydown", onKeyDown);
-window.addEventListener("keyup", onKeyUp);
-window.requestAnimationFrame(update);
+window.addEventListener("blur", () => { keys.clear(); pointers.clear(); });
