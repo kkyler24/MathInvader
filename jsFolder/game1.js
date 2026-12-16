@@ -396,7 +396,12 @@ function startRound() {
 startButton.addEventListener("click", startRound);
 window.addEventListener("keydown", event => {
   const control = controls[event.code];
-  if (!state.running || !control || event.target.closest?.("button, a, input, select, textarea")) return;
+  if (!state.running || !control || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+
+  // Keep the game keys working when a player tabs to a game button.
+  // Leave links and other controls alone, and stop Space from also clicking the focused button.
+  const focusedControl = event.target.closest?.("button, a, input, select, textarea, [contenteditable]");
+  if (focusedControl && !buttons.includes(focusedControl)) return;
   event.preventDefault();
   if (keys.has(control)) return;
   keys.add(control);
