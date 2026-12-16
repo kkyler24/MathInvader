@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 100">
+  <defs>
+    <linearGradient id="metal" x1="0" x2=".85" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#a0ffe6"/><stop offset=".33" stop-color="#2aba95"/>
+      <stop offset=".76" stop-color="#06362f"/><stop offset="1" stop-color="#2aba95"/>
+    </linearGradient>
+    <linearGradient id="window" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#141d30"/><stop offset="1" stop-color="#070911"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#metal)" stroke="rgb(5 7 17)" stroke-width="3" stroke-linejoin="round">
+    <path d="M25 24L6 39L9 62L21 71L15 83L31 88L39 75M87 24L106 39L103 62L91 71L97 83L81 88L73 75M41 76L36 94L48 92L55 81M71 76L76 94L64 92L57 81"/>
+    <path d="M56 4L83 14L99 40L94 70L75 87H37L18 70L13 40L29 14Z"/>
+  </g>
+  <path d="M56 4L83 14L99 40L94 70L75 87H37L18 70L13 40L29 14Z" fill="none" stroke="#a0ffe6" stroke-opacity=".7" stroke-width="1.5"/>
+  <g fill="none" stroke="#a0ffe6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M26 32L39 28M73 28L86 32M56 16L63 25L56 34L49 25Z"/></g>
+  <rect x="21" y="39" width="70" height="42" rx="12" fill="#06362f" stroke="#a0ffe6" stroke-width="1.8"/>
+  <rect x="25" y="42" width="62" height="36" rx="8" fill="url(#window)" stroke="#080b16" stroke-width="1.6"/>
+  <path d="M32 47H79" stroke="#a0ffe6" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="17" cy="54" r="2" fill="#a0ffe6"/><circle cx="95" cy="54" r="2" fill="#a0ffe6"/>
+</svg>

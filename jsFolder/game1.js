@@ -32,7 +32,6 @@ const state = {
 };
 const asset = {
   ship: "./jsFolder/pictures/MathApics/spaceship/spaceship3.png",
-  alien: "./jsFolder/pictures/MathApics/invaders_png/angerangryalien1.png",
   laser: "./jsFolder/pictures/img/laser-blue-1.png"
 };
 
@@ -70,6 +69,18 @@ function rowBonus(row) {
   return null;
 }
 
+// Prime gets its own silhouette, even when it is also odd (or is 2).
+// The remaining values use the odd or even shell. This only changes artwork.
+function alienShell({ kind, value }) {
+  if (kind !== "number") return kind;
+  if (value >= 2) {
+    let divisor = 2;
+    while (divisor * divisor <= value && value % divisor !== 0) divisor++;
+    if (divisor * divisor > value) return "prime";
+  }
+  return value % 2 === 0 ? "even" : "odd";
+}
+
 // Seed each row with two valid pairs, then shuffle the aliens so the
 // numbers do not always appear in the same lanes.
 function addRow(y, sway = 0) {
@@ -88,12 +99,13 @@ function addRow(y, sway = 0) {
   }
   choices.forEach((choice, column) => {
     const el = document.createElement("div");
-    el.className = "enemy enemy-" + choice.kind;
+    const shell = alienShell(choice);
+    el.className = "enemy enemy-" + shell;
     if (choice.seconds) el.classList.add("time-" + choice.seconds);
     const label = document.createElement("span");
     label.textContent = choice.label ?? choice.value;
     if (choice.kind === "blast") label.setAttribute("aria-label", "Blast");
-    el.append(image(asset.alien), label);
+    el.append(image("./jsFolder/aliens/" + shell + ".svg"), label);
     const lane = 90 + 124 * column;
     const x = lane + sway;
     position(el, x, y);
