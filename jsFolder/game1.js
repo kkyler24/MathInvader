@@ -3,6 +3,7 @@
 // Adjust difficulty, round length, and scoring here.
 const ROUND_SECONDS = 60;
 const LEVELS = {
+  // Intended practice groups (not full grade-level curricula): grades 1–3 and 3–6.
   "1": { min: 5, max: 12, extra: 0 },
   "2": { min: 13, max: 20, extra: 2 }
 };
@@ -12,7 +13,11 @@ const MAX_NUMBERS = 4;
 const WIDTH = 800;
 const HEIGHT = 700;
 const SHIP_Y = 625;
-const PLAYER_SPEED = 470;
+// A tap nudges the ship. A held arrow accelerates after a short pause.
+const STEER_NUDGE = 10;
+const STEER_DELAY = .09;
+const STEER_RAMP = .22;
+const PLAYER_SPEED = 325;
 const LASER_SPEED = 760;
 const ALIEN_SPEED = 23;
 const SHOT_COOLDOWN = 0.35;
@@ -30,7 +35,7 @@ const pointers = new Map();
 const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
 const state = {
   running: false, frame: 0, level: "1", score: 0, target: null, numbers: [],
-  x: WIDTH / 2, cooldown: 0, aliens: [], lasers: [], effects: [], elapsed: 0,
+  x: WIDTH / 2, direction: 0, steerTime: 0, cooldown: 0, aliens: [], lasers: [], effects: [], elapsed: 0,
   nextRow: 0, rowTravel: 0, firstTimeRow: 0, lastBlastRow: -10, lastFrame: 0, endsAt: 0
 };
 const asset = {
@@ -229,6 +234,31 @@ function movePlayer(distance) {
   position(state.ship, state.x, SHIP_Y);
 }
 
+function held(control) {
+  return keys.has(control) || [...pointers.values()].includes(control);
+}
+
+function syncSteering(nudge = false) {
+  const direction = Number(held("right")) - Number(held("left"));
+  if (direction === state.direction) return;
+  state.direction = direction;
+  state.steerTime = 0;
+  if (nudge && direction !== 0) movePlayer(direction * STEER_NUDGE);
+}
+
+function updateSteering(dt) {
+  if (state.direction === 0) return;
+  state.steerTime += dt;
+  const ramp = Math.min(1, Math.max(0, (state.steerTime - STEER_DELAY) / STEER_RAMP));
+  if (ramp > 0) movePlayer(state.direction * PLAYER_SPEED * ramp * dt);
+}
+
+function resetControls() {
+  keys.clear();
+  pointers.clear();
+  syncSteering();
+}
+
 function shoot() {
   if (!state.running || state.cooldown > 0) return;
   const el = image(asset.laser, "laser");
@@ -280,8 +310,7 @@ function updateLasers(dt, now) {
 function endRound(reason) {
   state.running = false;
   cancelAnimationFrame(state.frame);
-  keys.clear();
-  pointers.clear();
+  resetControls();
   clearBoard();
   if (reason === "crash") state.ship.remove();
   for (const button of buttons) button.disabled = true;
@@ -301,8 +330,7 @@ function tick(now) {
   if (timer.textContent !== `${remaining}s`) timer.textContent = `${remaining}s`;
   if (remaining === 0) return endRound("time");
 
-  const held = control => keys.has(control) || [...pointers.values()].includes(control);
-  movePlayer((Number(held("right")) - Number(held("left"))) * PLAYER_SPEED * dt);
+  updateSteering(dt);
   state.cooldown = Math.max(0, state.cooldown - dt);
   if (held("space")) shoot();
 
@@ -352,12 +380,17 @@ function startRound() {
 startButton.addEventListener("click", startRound);
 window.addEventListener("keydown", event => {
   const control = controls[event.code];
-  if (!state.running || !control || event.target.closest?.("button, a")) return;
+  if (!state.running || !control || event.target.closest?.("button, a, input, select, textarea")) return;
   event.preventDefault();
+  if (keys.has(control)) return;
   keys.add(control);
-  if (control === "space" && !event.repeat) shoot();
+  if (control === "space") shoot();
+  else syncSteering(true);
 });
-window.addEventListener("keyup", event => keys.delete(controls[event.code]));
+window.addEventListener("keyup", event => {
+  keys.delete(controls[event.code]);
+  syncSteering();
+});
 
 // Pointer capture keeps held touch controls working when fingers slide.
 for (const button of buttons) {
@@ -369,17 +402,21 @@ for (const button of buttons) {
     const key = button.dataset.key;
     pointers.set(event.pointerId, key);
     if (key === "space") shoot();
-    else movePlayer(key === "left" ? -12 : 12);
+    else syncSteering(true);
     game.focus({ preventScroll: true });
   });
   button.addEventListener("click", event => {
     if (!state.running || event.detail !== 0) return;
     const key = button.dataset.key;
     if (key === "space") shoot();
-    else movePlayer(key === "left" ? -42 : 42);
+    else movePlayer(key === "left" ? -STEER_NUDGE : STEER_NUDGE);
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    button.addEventListener(type, event => pointers.delete(event.pointerId));
+    button.addEventListener(type, event => {
+      pointers.delete(event.pointerId);
+      syncSteering();
+    });
   }
 }
-window.addEventListener("blur", () => { keys.clear(); pointers.clear(); });
+window.addEventListener("blur", resetControls);
+document.addEventListener("visibilitychange", () => { if (document.hidden) resetControls(); });
