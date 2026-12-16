@@ -6,7 +6,7 @@ const KEY_CODE_RIGHT = 39;
 const KEY_CODE_SPACE = 32;
 const POINT_VALUE = 0;
 // needed to calculate clamp so player an enemies so no move off screen.
-const PLAYER_WIDTH = 5;
+const PLAYER_WIDTH = 30;
 // ship movement speed
 const PLAYER_MAX_SPEED = 500.0;
 const LASER_MAX_SPEED = 300.0;
@@ -21,39 +21,39 @@ const ENEMY_COOLDOWN = 5.0;
 // contains entire state of game which included position of player, lasers and enemies on screen.
 // const tokensArray = [
 //   {
-//     url: "/jsFolder/pictures/MathApics/invaders_png/one.png",
+//     url: "./jsFolder/pictures/MathApics/invaders_png/one.png",
 //     point: 1,
 //   },
 //   {
-//     url: "/jsFolder/pictures/MathApics/invaders_png/two.png",
+//     url: "./jsFolder/pictures/MathApics/invaders_png/two.png",
 //     point: 2,
 //   },
 //   {
-//     url: "/jsFolder/pictures/MathApics/invaders_png/three.png",
+//     url: "./jsFolder/pictures/MathApics/invaders_png/three.png",
 //     point: 3,
 //   },
 //   {
-//     url: "/jsFolder/pictures/MathApics/invaders_png/four.png",
+//     url: "./jsFolder/pictures/MathApics/invaders_png/four.png",
 //     point: 4,
 //   },
 //   {
-//     url: "/jsFolder/pictures/MathApics/invaders_png/five.png",
+//     url: "./jsFolder/pictures/MathApics/invaders_png/five.png",
 //     point: 5,
 //   },
 //   {
-//     url: "/jsFolder/pictures/MathApics/invaders_png/six.png",
+//     url: "./jsFolder/pictures/MathApics/invaders_png/six.png",
 //     point: 6,
 //   },
 //   {
-//     url: "/jsFolder/pictures/MathApics/invaders_png/seven.png",
+//     url: "./jsFolder/pictures/MathApics/invaders_png/seven.png",
 //     point: 7,
 //   },
 //   {
-//     url: "/jsFolder/pictures/MathApics/invaders_png/eight.png",
+//     url: "./jsFolder/pictures/MathApics/invaders_png/eight.png",
 //     point: 8,
 //   },
 //   {
-//     url: "/jsFolder/pictures/MathApics/invaders_png/nine.png",
+//     url: "./jsFolder/pictures/MathApics/invaders_png/nine.png",
 //     point: 9,
 //   },
 // ];
@@ -87,7 +87,9 @@ function rectsIntersect(r1, r2) {
 
 // positioning for our enemies
 function setPosition($el, x, y) {
-  $el.style.transform = `translate(${x}px, ${y}px)`;
+  // Keep the original coordinates for gameplay and scale only the rendered positions.
+  $el.style.left = `${(x / GAME_WIDTH) * 100}%`;
+  $el.style.top = `${(y / GAME_HEIGHT) * 100}%`;
 }
 
 // calculates restraints of objects on Canvas, so they do not move beyond canvas
@@ -115,8 +117,8 @@ function createPlayer($container) {
   GAME_STATE.playerX = GAME_WIDTH / 2;
   GAME_STATE.playerY = GAME_HEIGHT - 70;
   const $player = document.createElement("img");
-  $player.src = "/jsFolder/pictures/MathApics/spaceship/spaceship3.png";
-  $player.style = "height:90px, width: 90px";
+  $player.src = "./jsFolder/pictures/MathApics/spaceship/spaceship3.png";
+  $player.alt = "";
   $player.className = "player";
   $container.appendChild($player);
   setPosition($player, GAME_STATE.playerX, GAME_STATE.playerY);
@@ -145,8 +147,7 @@ function updatePlayer(dt, $container) {
   );
 
   if (GAME_STATE.spacePressed && GAME_STATE.playerCooldown <= 0) {
-    createLaser($container, GAME_STATE.playerX, GAME_STATE.playerY);
-    GAME_STATE.playerCooldown = LASER_COOLDOWN;
+    shoot($container);
   }
   if (GAME_STATE.playerCooldown > 0) {
     GAME_STATE.playerCooldown -= dt;
@@ -154,6 +155,12 @@ function updatePlayer(dt, $container) {
 
   const player = document.querySelector(".player");
   setPosition(player, GAME_STATE.playerX, GAME_STATE.playerY);
+}
+
+function shoot($container = document.querySelector(".Game")) {
+  if (GAME_STATE.gameOver || GAME_STATE.playerCooldown > 0) return;
+  createLaser($container, GAME_STATE.playerX, GAME_STATE.playerY);
+  GAME_STATE.playerCooldown = LASER_COOLDOWN;
 }
 
 function destroyEnemy($container, enemy) {
@@ -164,7 +171,8 @@ function destroyEnemy($container, enemy) {
 // laser container
 function createLaser($container, x, y) {
   const $element = document.createElement("img");
-  $element.src = "/jsFolder/pictures/img/laser-blue-1.png";
+  $element.src = "./jsFolder/pictures/img/laser-blue-1.png";
+  $element.alt = "";
   $element.className = "laser";
   $container.appendChild($element);
   const laser = { x, y, $element };
@@ -181,6 +189,7 @@ function updateLasers(dt, $container) {
     laser.y -= dt * LASER_MAX_SPEED;
     if (laser.y < 0) {
       destroyLaser($container, laser);
+      continue;
     }
     setPosition(laser.$element, laser.x, laser.y);
     const r1 = laser.$element.getBoundingClientRect();
@@ -193,7 +202,7 @@ function updateLasers(dt, $container) {
         // Enemy was hit
         destroyEnemy($container, enemy);
         destroyLaser($container, laser);
-        // break;
+        break;
       }
     }
   }
@@ -211,9 +220,10 @@ function createEnemy($container, x, y) {
   // const $element2 = document.createElement("img");
   // const $element3 = document.createElement("img");
   $element1.src =
-    "/jsFolder/pictures/MathApics/invaders_png/angerangryalien1.png";
-  // $element2.src = "/jsFolder/pictures/MathApics/invaders_png/orange.png";
-  // $element3.src = "/jsFolder/pictures/MathApics/invaders_png/red.png";
+    "./jsFolder/pictures/MathApics/invaders_png/angerangryalien1.png";
+  // $element2.src = "./jsFolder/pictures/MathApics/invaders_png/orange.png";
+  // $element3.src = "./jsFolder/pictures/MathApics/invaders_png/red.png";
+  $element1.alt = "";
   $element1.className = "enemy";
   // $element2.className = "enemy";
   // $element3.className = "enemy";
@@ -305,14 +315,13 @@ function init() {
     for (let i = 0; i < ENEMIES_PER_ROW; i++) {
       const x = i * enemySpacing + ENEMY_HORIZONTAL_PADDING;
       createEnemy($container, x, y);
-      console.log(x, y);
     }
   }
 }
 
 function update(e) {
   const currentTime = Date.now();
-  const dt = (currentTime - GAME_STATE.lastTime) / 1000.0;
+  const dt = Math.min((currentTime - GAME_STATE.lastTime) / 1000.0, 0.05);
 
   // display gameover block
   if (GAME_STATE.gameOver) {
@@ -333,25 +342,65 @@ function update(e) {
   window.requestAnimationFrame(update);
 }
 
+const pressedKeys = new Set();
+const pressedPointers = new Map();
+const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
+
+function syncControls() {
+  const active = (key) => pressedKeys.has(key) || [...pressedPointers.values()].includes(key);
+  GAME_STATE.leftPressed = active("left");
+  GAME_STATE.rightPressed = active("right");
+  GAME_STATE.spacePressed = active("space");
+}
+
 function onKeyDown(e) {
-  if (e.keyCode === KEY_CODE_LEFT) {
-    GAME_STATE.leftPressed = true;
-  } else if (e.keyCode === KEY_CODE_RIGHT) {
-    GAME_STATE.rightPressed = true;
-  } else if (e.keyCode === KEY_CODE_SPACE) {
-    GAME_STATE.spacePressed = true;
-  }
+  const control = controls[e.code];
+  if (!control || e.target.closest?.("button, a")) return;
+  e.preventDefault();
+  if (control === "space" && !e.repeat) shoot();
+  pressedKeys.add(control);
+  syncControls();
 }
 
 function onKeyUp(e) {
-  if (e.keyCode === KEY_CODE_LEFT) {
-    GAME_STATE.leftPressed = false;
-  } else if (e.keyCode === KEY_CODE_RIGHT) {
-    GAME_STATE.rightPressed = false;
-  } else if (e.keyCode === KEY_CODE_SPACE) {
-    GAME_STATE.spacePressed = false;
+  pressedKeys.delete(controls[e.code]);
+  syncControls();
+}
+
+// Pointer capture keeps holding a control reliable without trapping page scrolling.
+for (const button of document.querySelectorAll(".game-controls button")) {
+  button.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    if (button.dataset.key === "space") shoot();
+    pressedPointers.set(event.pointerId, button.dataset.key);
+    syncControls();
+  });
+  button.addEventListener("click", (event) => {
+    // Keyboard and assistive-technology activation does not have a pointer.
+    if (event.detail !== 0) return;
+    const key = button.dataset.key;
+    if (key === "space") {
+      shoot();
+    } else {
+      GAME_STATE.playerX = clamp(GAME_STATE.playerX + (key === "left" ? -32 : 32),
+        PLAYER_WIDTH, GAME_WIDTH - PLAYER_WIDTH);
+    }
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    button.addEventListener(type, (event) => {
+      pressedPointers.delete(event.pointerId);
+      syncControls();
+    });
   }
 }
+
+window.addEventListener("blur", () => {
+  pressedKeys.clear();
+  pressedPointers.clear();
+  syncControls();
+});
 
 init();
 window.addEventListener("keydown", onKeyDown);
