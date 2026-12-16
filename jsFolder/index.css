@@ -21,34 +21,36 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
   text-align: center;
   font: 700 clamp(2rem, 6vw, 3.125rem)/1.2 "Chakra Petch", sans-serif;
 }
-.game-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 10rem;
-  grid-template-areas: "game hud";
-  align-items: start;
-  gap: 14px;
-  max-width: 980px;
+/* Keep the HUD and controls in the cabinet, outside the moving playfield. */
+.game-frame {
+  max-width: 75rem;
   margin: auto;
-}
-.game-area { grid-area: game; min-width: 0; }
-.game-hud {
-  grid-area: hud;
-  padding: 10px;
+  border: 1px solid #647590;
+  border-radius: 14px;
   background: #101d31;
-  border: 1px solid #586174;
-  border-radius: 8px;
+  box-shadow: 0 12px 40px #0007;
+}
+.game-hud {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr);
+  align-items: center;
+  gap: clamp(8px, 2vw, 24px);
+  min-height: 68px;
+  padding: 8px clamp(10px, 2vw, 24px);
+  border-radius: 13px 13px 0 0;
+  background: #15243c;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .target { color: #ffe18a; font-weight: 700; }
 #level-display { display: block; font-size: .75rem; color: #fff; }
 .target strong { font-size: 1.45rem; }
-.stats { display: flex; justify-content: space-around; gap: 10px; margin: 4px 0; }
+.stats { display: flex; justify-content: space-around; gap: 8px; margin: 0; }
 .stats dt { font-size: .875rem; }
-.stats dd { margin: 0; font-weight: 700; }
-.sum, #feedback { margin: 4px 0 0; }
-.sum { font-weight: 700; overflow-wrap: anywhere; }
-#feedback { min-height: 2.75em; color: #ffe18a; font-size: .875rem; }
+.stats dd { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.sum, #feedback { margin: 0; overflow-wrap: anywhere; }
+.sum { font-weight: 700; }
+#feedback { min-height: 1.5em; color: #ffe18a; font-size: .875rem; }
 
 /* All sprite positions use the original 800 × 700 coordinate system. */
 #Game {
@@ -57,8 +59,7 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
   container-type: inline-size;
   position: relative;
   overflow: hidden;
-  border: 1px solid #586174;
-  border-radius: 8px;
+  border-block: 1px solid #586174;
   background: #080b14 url("./pictures/MathApics/spaceship/blackskybackground.jpg") center / cover;
 }
 #Game .enemy, #Game .player, #Game .laser {
@@ -68,7 +69,7 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
   user-select: none;
 }
 /* Place the value directly over the alien’s body, with no box or border. */
-.enemy { width: 10.25%; text-align: center; }
+.enemy { width: min(10.25%, var(--desktop-enemy-limit, 100%)); text-align: center; }
 .enemy img { display: block; width: 100%; }
 .enemy span {
   display: block;
@@ -103,7 +104,7 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
 @media (prefers-reduced-motion: reduce) {
   .blast-ring { animation: none; opacity: .6; transform: translate(-50%, -50%); }
 }
-.player { width: 7.5%; z-index: 1; }
+.player { width: min(7.5%, var(--desktop-ship-limit, 100%)); z-index: 1; }
 .laser { height: 4.3%; }
 .round-panel {
   position: absolute;
@@ -136,7 +137,7 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
   color: white;
   font: 600 .875rem system-ui, sans-serif;
 }
-.game-controls { display: flex; justify-content: center; gap: 12px; margin: 10px auto 0; }
+.game-controls { display: flex; justify-content: center; gap: 12px; margin: 0; padding: 8px 12px; }
 button {
   min-width: 52px;
   min-height: 48px;
@@ -151,18 +152,40 @@ button {
 .game-controls button { touch-action: none; }
 button:active { background: #35557d; }
 button:disabled { opacity: .55; cursor: default; }
-button:focus-visible, select:focus-visible, #Game:focus-visible { outline: 3px solid #ffe18a; outline-offset: 2px; }
+button:focus-visible, select:focus-visible { outline: 3px solid #ffe18a; outline-offset: 2px; }
+#Game:focus-visible { outline: 3px solid #ffe18a; outline-offset: -3px; }
 .instructions { max-width: 48rem; margin: 20px auto 0; }
 .instructions h2 { margin-bottom: 4px; }
 .instructions p { margin: 4px 0 10px; }
-@media (max-width: 700px) {
-  /* Smaller sprites leave room to see the gaps on a phone. Desktop stays the same. */
+@media (min-width: 761px) {
+  #Game {
+    /* Use the laptop’s available height without shrinking the board into a narrow column. */
+    --field-height: clamp(22rem, calc(100svh - 18rem), 42rem);
+    --desktop-enemy-limit: calc(var(--field-height) * .16);
+    --desktop-ship-limit: calc(var(--field-height) * .125);
+    height: var(--field-height);
+    aspect-ratio: auto;
+  }
+}
+@media (max-width: 760px) {
   .enemy { width: 8.6%; }
   .enemy span { font-size: clamp(.7rem, 2.9cqw, 1.25rem); }
   .enemy-time span { font-size: clamp(.6rem, 2.45cqw, 1.05rem); }
-  .game-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hud" "game"; gap: 8px; }
-  .game-hud { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; padding: 5px; }
-  .target, .stats { align-self: center; }
-  .sum, #feedback { margin: 0; align-self: center; }
-  .sum { font-size: .875rem; }
+  .game-hud { grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 6px 10px; }
+  .round-progress { grid-column: 1 / -1; font-size: .875rem; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .game-nav { padding-block: 0; }
+  #backgroundSection { padding-top: 6px; }
+  #titleG { font-size: 1.5rem; margin-bottom: 6px; }
+  .game-hud { grid-template-columns: 1fr 1fr 1.35fr; min-height: 46px; padding-block: 2px; }
+  .round-progress { grid-column: auto; font-size: .875rem; }
+  #Game { aspect-ratio: auto; height: clamp(13rem, calc(100svh - 12.25rem), 22rem); }
+  .round-card { padding: 8px 12px; }
+  .round-card h2 { font-size: 1.1rem; }
+  .round-card p { font-size: .875rem; margin: 2px 0 4px; }
+  .level-picker { margin-bottom: 5px; }
+  .game-controls { padding-block: 4px; }
+  .enemy { max-width: 2.4rem; }
+  .player { max-width: 2rem; }
 }
