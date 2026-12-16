@@ -11,11 +11,11 @@ const HEIGHT = 700;
 const SHIP_Y = 625;
 const PLAYER_SPEED = 470;
 const LASER_SPEED = 760;
-const ALIEN_SPEED = 29;
+const ALIEN_SPEED = 23;
 const SHOT_COOLDOWN = 0.35;
-const ROW_COUNT = 4;
-const ROW_SPACING = 95;
-const ROW_TOP = 59;
+const ROW_COUNT = 3;
+const ROW_SPACING = 120;
+const ROW_TOP = 54;
 const COLUMNS = 6;
 
 const game = document.querySelector("#Game");
@@ -28,7 +28,7 @@ const controls = { ArrowLeft: "left", ArrowRight: "right", Space: "space" };
 const state = {
   running: false, frame: 0, score: 0, target: null, first: null,
   x: WIDTH / 2, cooldown: 0, aliens: [], lasers: [], effects: [], elapsed: 0,
-  nextRow: 0, rowTravel: 0, lastFrame: 0, endsAt: 0
+  nextRow: 0, rowTravel: 0, openLane: 2, lastFrame: 0, endsAt: 0
 };
 const asset = {
   ship: "./jsFolder/pictures/MathApics/spaceship/spaceship3.png",
@@ -81,31 +81,39 @@ function alienShell({ kind, value }) {
   return value % 2 === 0 ? "even" : "odd";
 }
 
-// Seed each row with two valid pairs, then shuffle the aliens so the
-// numbers do not always appear in the same lanes.
+// Each row has a playable pair, a blank alien, and either a power-up
+// or a distractor. Two lanes stay empty, including one connected escape lane.
 function addRow(y, sway = 0) {
   const row = state.nextRow++;
-  const choices = [];
-  for (let i = 0; i < 2; i++) {
-    const value = randomInt(1, state.target - 1);
-    choices.push({ kind: "number", value }, { kind: "number", value: state.target - value });
-  }
-  const bonus = rowBonus(row);
-  if (bonus) choices.push(bonus);
-  while (choices.length < COLUMNS) choices.push({ kind: "number", value: randomInt(1, MAX_TARGET) });
+  const value = randomInt(1, state.target - 1);
+  const choices = [
+    { kind: "number", value },
+    { kind: "number", value: state.target - value },
+    { kind: "blank" },
+    rowBonus(row) ?? { kind: "number", value: randomInt(1, MAX_TARGET) },
+    null
+  ];
   for (let i = choices.length - 1; i > 0; i--) {
     const j = randomInt(0, i);
     [choices[i], choices[j]] = [choices[j], choices[i]];
   }
+  choices.splice(state.openLane, 0, null);
   choices.forEach((choice, column) => {
+    if (!choice) return;
     const el = document.createElement("div");
     const shell = alienShell(choice);
     el.className = "enemy enemy-" + shell;
     if (choice.seconds) el.classList.add("time-" + choice.seconds);
-    const label = document.createElement("span");
-    label.textContent = choice.label ?? choice.value;
-    if (choice.kind === "blast") label.setAttribute("aria-label", "Blast");
-    el.append(image("./jsFolder/aliens/" + shell + ".svg"), label);
+    el.append(image("./jsFolder/aliens/" + shell + ".svg"));
+    if (choice.kind === "blank") {
+      el.setAttribute("role", "img");
+      el.setAttribute("aria-label", "Blank alien");
+    } else {
+      const label = document.createElement("span");
+      label.textContent = choice.label ?? choice.value;
+      if (choice.kind === "blast") label.setAttribute("aria-label", "Blast");
+      el.append(label);
+    }
     const lane = 90 + 124 * column;
     const x = lane + sway;
     position(el, x, y);
@@ -123,6 +131,7 @@ function startBoard() {
   state.elapsed = 0;
   state.nextRow = 0;
   state.rowTravel = 0;
+  state.openLane = randomInt(1, COLUMNS - 2);
   for (let i = ROW_COUNT - 1; i >= 0; i--) addRow(ROW_TOP + i * ROW_SPACING);
   document.querySelector("#target").textContent = target;
   document.querySelector("#pair").textContent = "Pick two numbers";
@@ -160,6 +169,10 @@ function blast(alien, now) {
 // Power-ups never interrupt an unfinished addition pair.
 function collect(alien, now) {
   removeAlien(alien);
+  if (alien.kind === "blank") {
+    feedback("Path cleared!");
+    return;
+  }
   if (alien.kind === "time") {
     state.endsAt += alien.seconds * 1000;
     feedback("+" + alien.seconds + " seconds!");
@@ -228,8 +241,8 @@ function updateLasers(dt, now) {
     laser.y -= LASER_SPEED * dt;
     // When more than one row is lined up, hit the closest alien first.
     const hit = state.aliens.reduce((nearest, alien) =>
-      Math.abs(alien.x - laser.x) <= 35 &&
-      laser.y <= alien.y + 30 && before >= alien.y - 29 &&
+      Math.abs(alien.x - laser.x) <= 39 &&
+      laser.y <= alien.y + 26 && before >= alien.y - 24 &&
       (!nearest || alien.y > nearest.y) ? alien : nearest, null
     );
     if (hit || laser.y < -20) {
@@ -274,7 +287,7 @@ function tick(now) {
   updateAliens(dt);
   updateLasers(dt, now);
   for (const alien of state.aliens) {
-    if (Math.abs(alien.x - state.x) < 51 && Math.abs(alien.y - SHIP_Y) < 39) {
+    if (Math.abs(alien.x - state.x) < 46 && Math.abs(alien.y - SHIP_Y) < 34) {
       return endRound("crash");
     }
   }

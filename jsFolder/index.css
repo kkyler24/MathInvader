@@ -67,7 +67,7 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
   user-select: none;
 }
 /* The live value is centered inside the display built into each SVG hull. */
-.enemy { width: 14%; text-align: center; }
+.enemy { width: 11.5%; text-align: center; }
 .enemy img { display: block; width: 100%; }
 .enemy span {
   display: block;
@@ -76,13 +76,13 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
   top: 60%;
   transform: translate(-50%, -50%);
   color: #fff;
-  font-size: clamp(.8rem, 3.6cqw, 1.65rem);
+  font-size: clamp(.75rem, 3.1cqw, 1.5rem);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
 }
-.enemy-time span { color: #fff0ad; font-size: clamp(.67rem, 2.9cqw, 1.35rem); }
+.enemy-time span { color: #fff0ad; font-size: clamp(.62rem, 2.6cqw, 1.2rem); }
 .enemy-time.time-5 span { color: #ffd0bb; }
 .enemy-blast span { color: #f2daff; }
 .blast-ring {
